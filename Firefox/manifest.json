@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "KickLoot",
-  "version": "2.12.0",
-  "description": "Automatically claims daily rewards and drops on Kick.com, and visually remembers your loot.",
+  "version": "2.14.0",
+  "description": "Automatically claims daily, weekly, event rewards and drops on Kick.com, and visually remembers your loot.",
   "author": "Premiumsmart",
   "browser_specific_settings": {
     "gecko": {
@@ -12,7 +12,7 @@
       }
     }
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms"],
   "action": {
     "default_title": "KickLoot: Initializing...",
     "default_icon": "icon.png",

@@ -13,11 +13,18 @@
     const EXT_NAME = 'KickLoot';
 
     function formatBadgeMinutes(mins) {
-        if (mins <= 999) return mins.toString();
+        if (mins <= 180) return mins.toString();
         return Math.ceil(mins / 60) + 'h';
     }
 
-    function updateBadge(status, val = '', challenges = [], customTooltip = null) {
+    function formatTooltipMinutes(mins) {
+        if (mins < 60) return `${mins}m`;
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        return m > 0 ? `${h}h ${m}m` : `${h}h`;
+    }
+
+    function updateBadge(status, val = '', challenges = [], customTooltip = null, nextResetAt = null) {
         let text = '';
         let color = '#555555';
         let tooltip = customTooltip || EXT_NAME;
@@ -52,7 +59,8 @@
             text: text,
             color: color,
             tooltip: tooltip,
-            challenges: challenges
+            challenges: challenges,
+            nextResetAt: nextResetAt
         }, '*');
     }
 
@@ -167,6 +175,20 @@
                 const progress = typeof cond.progress === 'number' ? cond.progress : 0;
                 const threshold = typeof cond.threshold === 'number' ? cond.threshold : 0;
                 const remaining = Math.max(0, threshold - progress);
+                const rawEnds = ch.window && ch.window.ends_at;
+                const parsedEnds = rawEnds ? Date.parse(rawEnds) : NaN;
+                const endsAt = Number.isFinite(parsedEnds) ? parsedEnds : null;
+
+                let consolation = null;
+                if (ch.consolation && typeof ch.consolation === 'object') {
+                    const badge = ch.consolation.next_level_badge || null;
+                    consolation = {
+                        watchTimeMinutes: typeof ch.consolation.watch_time_minutes === 'number' ? ch.consolation.watch_time_minutes : null,
+                        nextLevel: badge && badge.metadata && typeof badge.metadata.level === 'number' ? badge.metadata.level : null,
+                        badgeImage: badge ? (badge.image_url || badge.animated_image_url || null) : null
+                    };
+                }
+
                 return {
                     id: ch.id,
                     name: ch.name || 'Reward',
@@ -174,9 +196,33 @@
                     progress: progress,
                     threshold: threshold,
                     remaining: remaining,
-                    image: extractRewardImage(ch)
+                    endsAt: endsAt,
+                    image: extractRewardImage(ch),
+                    consolation: consolation
                 };
             });
+    }
+
+    function computeNextResetAt(normalized) {
+        const now = Date.now();
+        let earliest = null;
+        for (const c of normalized) {
+            if (typeof c.endsAt === 'number' && c.endsAt > now) {
+                if (earliest === null || c.endsAt < earliest) {
+                    earliest = c.endsAt;
+                }
+            }
+        }
+        return earliest;
+    }
+
+    function buildTooltip(normalized) {
+        const lines = normalized.map((c) => {
+            if (c.status === 'claimed') return `${c.name}: ✔ Claimed`;
+            if (c.status === 'claimable') return `${c.name}: Ready!`;
+            return `${c.name}: ${formatTooltipMinutes(c.remaining)} left`;
+        });
+        return `${EXT_NAME}\n${lines.join('\n')}`;
     }
 
     function publishChallengesUI(normalized) {
@@ -185,24 +231,23 @@
             return;
         }
 
+        const nextResetAt = computeNextResetAt(normalized);
+        const tooltip = buildTooltip(normalized);
+
         const claimable = normalized.filter((c) => c.status === 'claimable');
         if (claimable.length > 0) {
-            const names = claimable.map((c) => c.name).join(', ');
-            updateBadge('ready', '', normalized, `${EXT_NAME}: Ready (${names})`);
+            updateBadge('ready', '', normalized, tooltip, nextResetAt);
             return;
         }
 
-        const inProgress = normalized
-            .filter((c) => c.status !== 'claimed' && c.remaining > 0)
-            .sort((a, b) => a.remaining - b.remaining);
-
+        const inProgress = normalized.filter((c) => c.status !== 'claimed' && c.remaining > 0);
         if (inProgress.length > 0) {
-            const next = inProgress[0];
-            updateBadge('progress', next.remaining, normalized, `${EXT_NAME}: ${next.name} (${next.remaining}m left)`);
+            const maxRemaining = Math.max(...inProgress.map((c) => c.remaining));
+            updateBadge('progress', maxRemaining, normalized, tooltip, nextResetAt);
             return;
         }
 
-        updateBadge('claimed', '', normalized, `${EXT_NAME}: All rewards claimed!`);
+        updateBadge('claimed', '', normalized, tooltip, nextResetAt);
     }
 
     async function fetchChallengesList() {

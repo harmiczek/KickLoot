@@ -1,7 +1,7 @@
 // Bridge for page -> extension background script communication
 window.addEventListener('message', (event) => {
     if (event.source !== window) return;
-    
+
     if (event.data && event.data.source === 'KICK_AUTO_CLAIM' && event.data.type === 'UPDATE_BADGE') {
         try {
             chrome.runtime.sendMessage({
@@ -11,7 +11,8 @@ window.addEventListener('message', (event) => {
                 text: event.data.text,
                 color: event.data.color,
                 tooltip: event.data.tooltip,
-                rewardInfo: event.data.rewardInfo
+                challenges: event.data.challenges || [],
+                nextResetAt: event.data.nextResetAt || null
             });
         } catch (e) {}
     }
@@ -19,7 +20,7 @@ window.addEventListener('message', (event) => {
 
 const script = document.createElement('script');
 script.src = chrome.runtime.getURL('inject.js');
-script.onload = function() {
+script.onload = function () {
     this.remove();
 };
 (document.head || document.documentElement).appendChild(script);

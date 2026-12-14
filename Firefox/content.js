@@ -11,7 +11,8 @@ window.addEventListener('message', (event) => {
                 text: event.data.text,
                 color: event.data.color,
                 tooltip: event.data.tooltip,
-                challenges: event.data.challenges || []
+                challenges: event.data.challenges || [],
+                nextResetAt: event.data.nextResetAt || null
             });
         } catch (e) {}
     }
@@ -19,7 +20,7 @@ window.addEventListener('message', (event) => {
 
 const script = document.createElement('script');
 script.src = chrome.runtime.getURL('inject.js');
-script.onload = function() {
+script.onload = function () {
     this.remove();
 };
 (document.head || document.documentElement).appendChild(script);

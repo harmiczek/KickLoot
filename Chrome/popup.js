@@ -1,3 +1,10 @@
+function formatDuration(mins) {
+    if (mins < 60) return `${mins}m`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
+
 function formatMinutes(mins) {
     if (mins < 60) return `${mins} min left`;
     const h = Math.floor(mins / 60);
@@ -14,6 +21,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!state) {
             content.textContent = 'Open Kick.com and log in to initialize.';
+            return;
+        }
+
+        if (state.status === 'reset') {
+            const resetDiv = document.createElement('div');
+            resetDiv.style.color = '#53F700';
+            resetDiv.textContent = 'New rewards available – open Kick.com';
+            content.appendChild(resetDiv);
             return;
         }
 
@@ -48,12 +63,46 @@ document.addEventListener('DOMContentLoaded', () => {
                 statusDiv.textContent = '✔ Claimed';
                 card.appendChild(statusDiv);
 
+                if (ch.consolation && typeof ch.consolation.watchTimeMinutes === 'number') {
+                    const box = document.createElement('div');
+                    box.className = 'consolation-box';
+
+                    const textWrap = document.createElement('div');
+                    const mainText = document.createElement('div');
+                    mainText.className = 'consolation-text';
+                    const levelSuffix = typeof ch.consolation.nextLevel === 'number'
+                        ? ` → Lv. ${ch.consolation.nextLevel}`
+                        : '';
+                    mainText.textContent = `+${formatDuration(ch.consolation.watchTimeMinutes)}${levelSuffix}`;
+                    textWrap.appendChild(mainText);
+
+                    const subText = document.createElement('div');
+                    subText.className = 'consolation-sub';
+                    subText.textContent = 'Duplicate converted to watch time';
+                    textWrap.appendChild(subText);
+
+                    box.appendChild(textWrap);
+
+                    if (ch.consolation.badgeImage) {
+                        const badgeImg = document.createElement('img');
+                        badgeImg.className = 'consolation-badge';
+                        badgeImg.src = ch.consolation.badgeImage;
+                        badgeImg.alt = 'Next Level Badge';
+                        box.appendChild(badgeImg);
+                    }
+
+                    card.appendChild(box);
+                }
+
                 if (ch.image) {
                     const imgContainer = document.createElement('div');
                     imgContainer.className = 'img-container';
                     const img = document.createElement('img');
                     img.src = ch.image;
                     img.alt = 'Reward Image';
+                    if (ch.consolation) {
+                        img.className = 'img-duplicate';
+                    }
                     imgContainer.appendChild(img);
                     card.appendChild(imgContainer);
                 }
