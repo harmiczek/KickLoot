@@ -179,13 +179,20 @@
                 const parsedEnds = rawEnds ? Date.parse(rawEnds) : NaN;
                 const endsAt = Number.isFinite(parsedEnds) ? parsedEnds : null;
 
+                const wtSource = (ch.consolation && typeof ch.consolation === 'object')
+                    ? { data: ch.consolation, isDuplicate: true }
+                    : (ch.winner && ch.winner.watch_time && typeof ch.winner.watch_time === 'object')
+                        ? { data: ch.winner.watch_time, isDuplicate: false }
+                        : null;
+
                 let consolation = null;
-                if (ch.consolation && typeof ch.consolation === 'object') {
-                    const badge = ch.consolation.next_level_badge || null;
+                if (wtSource) {
+                    const badge = wtSource.data.next_level_badge || null;
                     consolation = {
-                        watchTimeMinutes: typeof ch.consolation.watch_time_minutes === 'number' ? ch.consolation.watch_time_minutes : null,
+                        watchTimeMinutes: typeof wtSource.data.watch_time_minutes === 'number' ? wtSource.data.watch_time_minutes : null,
                         nextLevel: badge && badge.metadata && typeof badge.metadata.level === 'number' ? badge.metadata.level : null,
-                        badgeImage: badge ? (badge.image_url || badge.animated_image_url || null) : null
+                        badgeImage: badge ? (badge.image_url || badge.animated_image_url || null) : null,
+                        isDuplicate: wtSource.isDuplicate
                     };
                 }
 

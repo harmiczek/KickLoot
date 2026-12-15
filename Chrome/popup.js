@@ -78,7 +78,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     const subText = document.createElement('div');
                     subText.className = 'consolation-sub';
-                    subText.textContent = 'Duplicate converted to watch time';
+                    subText.textContent = ch.consolation.isDuplicate
+                        ? 'Duplicate converted to watch time'
+                        : 'Bonus watch time XP';
                     textWrap.appendChild(subText);
 
                     box.appendChild(textWrap);
@@ -94,13 +96,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     card.appendChild(box);
                 }
 
-                if (ch.image) {
+                if (ch.image && !(ch.consolation && !ch.consolation.isDuplicate)) {
                     const imgContainer = document.createElement('div');
                     imgContainer.className = 'img-container';
                     const img = document.createElement('img');
                     img.src = ch.image;
                     img.alt = 'Reward Image';
-                    if (ch.consolation) {
+                    if (ch.consolation && ch.consolation.isDuplicate) {
                         img.className = 'img-duplicate';
                     }
                     imgContainer.appendChild(img);
