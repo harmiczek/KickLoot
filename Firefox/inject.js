@@ -167,6 +167,71 @@
         }
     }
 
+    const emoteNameById = new Map();
+    let emotesFetchedAt = 0;
+    const RESERVED_PATHS = new Set(['categories', 'browse', 'events', 'drops', 'following', 'search', 'settings', 'dashboard', 'transactions', 'subscriptions']);
+
+    function extractEmoteId(ch) {
+        try {
+            const w = ch && (ch.winner || ch.reward || (ch.data && (ch.data.winner || ch.data.reward)));
+            if (!w) return null;
+            const url = w.thumbnail_url || w.image_url || '';
+            const m = typeof url === 'string' ? url.match(/\/emotes\/(\d+)/) : null;
+            return m ? m[1] : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async function ensureEmoteNames(list) {
+        try {
+            const missing = list.some((ch) => {
+                const id = extractEmoteId(ch);
+                return id && !emoteNameById.has(id);
+            });
+            if (!missing) return;
+            if (Date.now() - emotesFetchedAt < 60_000) return;
+            emotesFetchedAt = Date.now();
+
+            const seg = (location.pathname.split('/').filter(Boolean)[0] || '').toLowerCase();
+            const slug = seg && !RESERVED_PATHS.has(seg) ? seg : 'kick';
+            const r = await apiGet(`https://kick.com/emotes/${encodeURIComponent(slug)}`);
+            if (!r.ok) return;
+            const groups = await r.json();
+            if (!Array.isArray(groups)) return;
+            for (const g of groups) {
+                if (!g || !Array.isArray(g.emotes)) continue;
+                for (const em of g.emotes) {
+                    if (em && em.id && em.name) {
+                        emoteNameById.set(String(em.id), String(em.name));
+                    }
+                }
+            }
+        } catch (e) {}
+    }
+
+    function extractRewardName(ch) {
+        try {
+            const emoteId = extractEmoteId(ch);
+            if (emoteId && emoteNameById.has(emoteId)) {
+                return emoteNameById.get(emoteId);
+            }
+            const w = ch && (ch.winner || ch.reward || (ch.data && (ch.data.winner || ch.data.reward)));
+            if (!w) return null;
+            const direct = w.name || w.title || w.emote_name;
+            if (typeof direct === 'string' && direct.trim()) return direct.trim();
+            if (typeof w.card_url === 'string') {
+                const m = w.card_url.match(/\/cards\/([^/_]+)_/i);
+                if (m && m[1] && !/^[0-9a-f-]{16,}$/i.test(m[1])) {
+                    return /^collectibles/i.test(m[1]) ? m[1] : `collectibles${m[1]}`;
+                }
+            }
+            return null;
+        } catch (e) {
+            return null;
+        }
+    }
+
     function normalizeChallenges(list) {
         return list
             .filter((ch) => ch && ch.id)
@@ -205,6 +270,7 @@
                     remaining: remaining,
                     endsAt: endsAt,
                     image: extractRewardImage(ch),
+                    rewardName: extractRewardName(ch),
                     consolation: consolation
                 };
             });
@@ -296,6 +362,7 @@
             }
 
             startupRetries = 0;
+            await ensureEmoteNames(list);
             let normalized = normalizeChallenges(list);
             publishChallengesUI(normalized);
 
@@ -328,6 +395,7 @@
                     writeState(C_STATE, { backoffUntil: 0, lastClaimAt: Date.now() });
                     try {
                         list = await fetchChallengesList();
+                        await ensureEmoteNames(list);
                         normalized = normalizeChallenges(list);
                         publishChallengesUI(normalized);
                     } catch (e) {}

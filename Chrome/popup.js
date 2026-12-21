@@ -1,3 +1,112 @@
+const I18N = {
+    cs: {
+        copyBtn: 'Kopírovat odměnu',
+        copied: '✔ Zkopírováno!',
+        xpMsg: (dur) => `Pomocí doplňku KickLoot jsem právě získal +${dur} XP na Kicku! 🎁`,
+        itemMsg: (name) => `Pomocí doplňku KickLoot jsem právě získal odměnu ${name} na Kicku! 🎁`,
+        genericMsg: (chName) => `Pomocí doplňku KickLoot jsem právě získal novou odměnu (${chName}) na Kicku! 🎁`
+    },
+    sk: {
+        copyBtn: 'Kopírovať odmenu',
+        copied: '✔ Skopírované!',
+        xpMsg: (dur) => `Pomocou doplnku KickLoot som práve získal +${dur} XP na Kicku! 🎁`,
+        itemMsg: (name) => `Pomocou doplnku KickLoot som práve získal odmenu ${name} na Kicku! 🎁`,
+        genericMsg: (chName) => `Pomocou doplnku KickLoot som práve získal novú odmenu (${chName}) na Kicku! 🎁`
+    },
+    en: {
+        copyBtn: 'Copy reward',
+        copied: '✔ Copied!',
+        xpMsg: (dur) => `I just got +${dur} XP on Kick using the KickLoot extension! 🎁`,
+        itemMsg: (name) => `I just claimed ${name} on Kick using the KickLoot extension! 🎁`,
+        genericMsg: (chName) => `I just claimed a new reward (${chName}) on Kick using the KickLoot extension! 🎁`
+    },
+    es: {
+        copyBtn: 'Copiar recompensa',
+        copied: '✔ ¡Copiado!',
+        xpMsg: (dur) => `¡Acabo de conseguir +${dur} de XP en Kick usando la extensión KickLoot! 🎁`,
+        itemMsg: (name) => `¡Acabo de reclamar ${name} en Kick usando la extensión KickLoot! 🎁`,
+        genericMsg: (chName) => `¡Acabo de reclamar una nueva recompensa (${chName}) en Kick usando la extensión KickLoot! 🎁`
+    },
+    pt: {
+        copyBtn: 'Copiar recompensa',
+        copied: '✔ Copiado!',
+        xpMsg: (dur) => `Acabei de ganhar +${dur} de XP no Kick usando a extensão KickLoot! 🎁`,
+        itemMsg: (name) => `Acabei de resgatar ${name} no Kick usando a extensão KickLoot! 🎁`,
+        genericMsg: (chName) => `Acabei de resgatar uma nova recompensa (${chName}) no Kick usando a extensão KickLoot! 🎁`
+    },
+    de: {
+        copyBtn: 'Belohnung kopieren',
+        copied: '✔ Kopiert!',
+        xpMsg: (dur) => `Ich habe gerade +${dur} XP auf Kick mit der KickLoot-Erweiterung erhalten! 🎁`,
+        itemMsg: (name) => `Ich habe gerade ${name} auf Kick mit der KickLoot-Erweiterung erhalten! 🎁`,
+        genericMsg: (chName) => `Ich habe gerade eine neue Belohnung (${chName}) auf Kick mit der KickLoot-Erweiterung erhalten! 🎁`
+    },
+    fr: {
+        copyBtn: 'Copier la récompense',
+        copied: '✔ Copié !',
+        xpMsg: (dur) => `Je viens de gagner +${dur} d'XP sur Kick grâce à l'extension KickLoot ! 🎁`,
+        itemMsg: (name) => `Je viens de récupérer ${name} sur Kick grâce à l'extension KickLoot ! 🎁`,
+        genericMsg: (chName) => `Je viens de récupérer une nouvelle récompense (${chName}) sur Kick grâce à l'extension KickLoot ! 🎁`
+    },
+    pl: {
+        copyBtn: 'Kopiuj nagrodę',
+        copied: '✔ Skopiowano!',
+        xpMsg: (dur) => `Właśnie zdobyłem +${dur} XP na Kick dzięki wtyczce KickLoot! 🎁`,
+        itemMsg: (name) => `Właśnie odebrałem nagrodę ${name} na Kick dzięki wtyczce KickLoot! 🎁`,
+        genericMsg: (chName) => `Właśnie odebrałem nową nagrodę (${chName}) na Kick dzięki wtyczce KickLoot! 🎁`
+    },
+    ru: {
+        copyBtn: 'Копировать награду',
+        copied: '✔ Скопировано!',
+        xpMsg: (dur) => `Я только что получил +${dur} XP на Kick с помощью расширения KickLoot! 🎁`,
+        itemMsg: (name) => `Я только что получил награду ${name} на Kick с помощью расширения KickLoot! 🎁`,
+        genericMsg: (chName) => `Я только что получил новую награду (${chName}) на Kick с помощью расширения KickLoot! 🎁`
+    },
+    tr: {
+        copyBtn: 'Ödülü kopyala',
+        copied: '✔ Kopyalandı!',
+        xpMsg: (dur) => `KickLoot eklentisiyle Kick'te +${dur} XP kazandım! 🎁`,
+        itemMsg: (name) => `KickLoot eklentisiyle Kick'te ${name} ödülünü aldım! 🎁`,
+        genericMsg: (chName) => `KickLoot eklentisiyle Kick'te yeni bir ödül (${chName}) aldım! 🎁`
+    },
+    zh: {
+        copyBtn: '复制奖励',
+        copied: '✔ 已复制！',
+        xpMsg: (dur) => `我刚用 KickLoot 浏览器扩展在 Kick 上获得了 +${dur} XP！🎁`,
+        itemMsg: (name) => `我刚用 KickLoot 浏览器扩展在 Kick 上领取了奖励 ${name}！🎁`,
+        genericMsg: (chName) => `我刚用 KickLoot 浏览器扩展在 Kick 上领取了新奖励（${chName}）！🎁`
+    },
+    ja: {
+        copyBtn: '報酬をコピー',
+        copied: '✔ コピーしました！',
+        xpMsg: (dur) => `KickLoot拡張機能を使ってKickで +${dur} XPを獲得しました！🎁`,
+        itemMsg: (name) => `KickLoot拡張機能を使ってKickで ${name} を獲得しました！🎁`,
+        genericMsg: (chName) => `KickLoot拡張機能を使ってKickで新しい報酬（${chName}）を獲得しました！🎁`
+    },
+    ko: {
+        copyBtn: '보상 복사',
+        copied: '✔ 복사됨!',
+        xpMsg: (dur) => `KickLoot 확장 프로그램으로 Kick에서 +${dur} XP를 받았어요! 🎁`,
+        itemMsg: (name) => `KickLoot 확장 프로그램으로 Kick에서 ${name} 보상을 받았어요! 🎁`,
+        genericMsg: (chName) => `KickLoot 확장 프로그램으로 Kick에서 새 보상(${chName})을 받았어요! 🎁`
+    }
+};
+
+function getLocale() {
+    const code = ((navigator.language || 'en').slice(0, 2)).toLowerCase();
+    return I18N[code] || I18N.en;
+}
+
+function buildShareMessage(ch, t) {
+    if (ch.consolation && typeof ch.consolation.watchTimeMinutes === 'number') {
+        return t.xpMsg(formatDuration(ch.consolation.watchTimeMinutes));
+    }
+    if (ch.rewardName) {
+        return t.itemMsg(ch.rewardName);
+    }
+    return t.genericMsg(ch.name || 'Reward');
+}
+
 function formatDuration(mins) {
     if (mins < 60) return `${mins}m`;
     const h = Math.floor(mins / 60);
@@ -108,6 +217,26 @@ document.addEventListener('DOMContentLoaded', () => {
                     imgContainer.appendChild(img);
                     card.appendChild(imgContainer);
                 }
+
+                const t = getLocale();
+                const copyBtn = document.createElement('button');
+                copyBtn.type = 'button';
+                copyBtn.className = 'copy-btn';
+                copyBtn.textContent = t.copyBtn;
+                copyBtn.addEventListener('click', () => {
+                    const msg = buildShareMessage(ch, t);
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(msg).then(() => {
+                            copyBtn.textContent = t.copied;
+                            copyBtn.classList.add('copied');
+                            setTimeout(() => {
+                                copyBtn.textContent = t.copyBtn;
+                                copyBtn.classList.remove('copied');
+                            }, 1500);
+                        }).catch(() => {});
+                    }
+                });
+                card.appendChild(copyBtn);
             } else if (ch.status === 'claimable') {
                 const readyDiv = document.createElement('div');
                 readyDiv.className = 'card-ready';
