@@ -432,10 +432,13 @@ document.addEventListener('DOMContentLoaded', () => {
         content.textContent = '';
 
         if (!state) {
+            const wrap = document.createElement('div');
+            wrap.className = 'empty-state';
             const msg = document.createElement('div');
             msg.textContent = t.openKick;
-            content.appendChild(msg);
-            content.appendChild(createActionLink(REWARDS_HUB_URL, t.openHub));
+            wrap.appendChild(msg);
+            wrap.appendChild(createActionLink(REWARDS_HUB_URL, t.openHub));
+            content.appendChild(wrap);
             return;
         }
 
@@ -449,27 +452,36 @@ document.addEventListener('DOMContentLoaded', () => {
                     chrome.runtime.sendMessage({ type: 'CHECK_RESET' });
                 } catch (e) {}
             }
+            const wrap = document.createElement('div');
+            wrap.className = 'empty-state';
             const resetDiv = document.createElement('div');
             resetDiv.style.color = '#53F700';
             resetDiv.textContent = t.newRewards;
-            content.appendChild(resetDiv);
-            content.appendChild(createActionLink(REWARDS_HUB_URL, t.openHub));
+            wrap.appendChild(resetDiv);
+            wrap.appendChild(createActionLink(REWARDS_HUB_URL, t.openHub));
+            content.appendChild(wrap);
             return;
         }
 
         if (state.status === 'logged_out') {
+            const wrap = document.createElement('div');
+            wrap.className = 'empty-state';
             const outDiv = document.createElement('div');
             outDiv.textContent = t.loggedOut;
-            content.appendChild(outDiv);
-            content.appendChild(createActionLink(KICK_HOME_URL, t.openKickBtn));
+            wrap.appendChild(outDiv);
+            wrap.appendChild(createActionLink(KICK_HOME_URL, t.openKickBtn));
+            content.appendChild(wrap);
             return;
         }
 
         if (state.status === 'error') {
+            const wrap = document.createElement('div');
+            wrap.className = 'empty-state';
             const errDiv = document.createElement('div');
             errDiv.style.color = '#FF4D4D';
             errDiv.textContent = t.apiError;
-            content.appendChild(errDiv);
+            wrap.appendChild(errDiv);
+            content.appendChild(wrap);
             return;
         }
 
@@ -480,9 +492,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const list = Array.isArray(state.challenges) ? state.challenges : [];
         if (list.length === 0) {
+            const wrap = document.createElement('div');
+            wrap.className = 'empty-state';
             const defaultDiv = document.createElement('div');
             defaultDiv.textContent = state.status === 'loading' ? t.checking : (state.tooltip || t.checking);
-            content.appendChild(defaultDiv);
+            wrap.appendChild(defaultDiv);
+            content.appendChild(wrap);
             return;
         }
 
@@ -490,22 +505,46 @@ document.addEventListener('DOMContentLoaded', () => {
             const card = document.createElement('div');
             card.className = 'card';
 
+            const header = document.createElement('div');
+            header.className = 'card-header';
+
             const title = document.createElement('div');
             title.className = 'card-title';
             title.textContent = ch.name || 'Reward';
-            card.appendChild(title);
+            header.appendChild(title);
 
             if (ch.status === 'claimed') {
                 const statusDiv = document.createElement('div');
                 statusDiv.className = 'card-claimed';
                 statusDiv.textContent = t.claimed;
-                card.appendChild(statusDiv);
+                header.appendChild(statusDiv);
+                card.appendChild(header);
+
+                const body = document.createElement('div');
+                body.className = 'card-body';
+
+                if (ch.image && !(ch.consolation && !ch.consolation.isDuplicate)) {
+                    const imgContainer = document.createElement('div');
+                    imgContainer.className = 'img-container';
+                    const img = document.createElement('img');
+                    img.className = (ch.consolation && ch.consolation.isDuplicate)
+                        ? 'reward-img img-duplicate'
+                        : 'reward-img';
+                    img.src = ch.image;
+                    img.alt = 'Reward Image';
+                    imgContainer.appendChild(img);
+                    body.appendChild(imgContainer);
+                }
+
+                const info = document.createElement('div');
+                info.className = 'card-info';
 
                 if (ch.consolation && typeof ch.consolation.watchTimeMinutes === 'number') {
                     const box = document.createElement('div');
                     box.className = 'consolation-box';
 
                     const textWrap = document.createElement('div');
+                    textWrap.className = 'consolation-text-wrap';
                     const mainText = document.createElement('div');
                     mainText.className = 'consolation-text';
                     const levelSuffix = typeof ch.consolation.nextLevel === 'number'
@@ -531,20 +570,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         box.appendChild(badgeImg);
                     }
 
-                    card.appendChild(box);
-                }
-
-                if (ch.image && !(ch.consolation && !ch.consolation.isDuplicate)) {
-                    const imgContainer = document.createElement('div');
-                    imgContainer.className = 'img-container';
-                    const img = document.createElement('img');
-                    img.src = ch.image;
-                    img.alt = 'Reward Image';
-                    if (ch.consolation && ch.consolation.isDuplicate) {
-                        img.className = 'img-duplicate';
-                    }
-                    imgContainer.appendChild(img);
-                    card.appendChild(imgContainer);
+                    info.appendChild(box);
                 }
 
                 const displayRewardName = ch.rewardLabel || ch.rewardName;
@@ -552,7 +578,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const nameDiv = document.createElement('div');
                     nameDiv.className = 'reward-name';
                     nameDiv.textContent = displayRewardName;
-                    card.appendChild(nameDiv);
+                    info.appendChild(nameDiv);
                 }
 
                 const copyBtn = document.createElement('button');
@@ -572,17 +598,23 @@ document.addEventListener('DOMContentLoaded', () => {
                         }).catch(() => {});
                     }
                 });
-                card.appendChild(copyBtn);
+                info.appendChild(copyBtn);
+
+                body.appendChild(info);
+                card.appendChild(body);
             } else if (ch.status === 'claimable') {
+                header.className = 'card-header compact';
                 const readyDiv = document.createElement('div');
                 readyDiv.className = 'card-ready';
                 readyDiv.textContent = t.ready;
-                card.appendChild(readyDiv);
+                header.appendChild(readyDiv);
+                card.appendChild(header);
             } else {
                 const progText = document.createElement('div');
                 progText.className = 'card-progress-text';
                 progText.textContent = `${t.leftFmt(formatDuration(ch.remaining))} (${ch.progress}/${ch.threshold}m)`;
-                card.appendChild(progText);
+                header.appendChild(progText);
+                card.appendChild(header);
 
                 const barBg = document.createElement('div');
                 barBg.className = 'bar-bg';
