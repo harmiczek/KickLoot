@@ -17,6 +17,8 @@ const SHARED_FILES = [
     'icon.png'
 ];
 
+const PACKAGE_FILES = ['manifest.json', ...SHARED_FILES];
+
 function readManifestVersion(dir) {
     const manifestPath = join(dir, 'manifest.json');
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -43,17 +45,18 @@ function createZip(sourceDir, zipPath) {
     }
 
     if (process.platform === 'win32') {
+        const paths = PACKAGE_FILES.map((file) => `'${join(sourceDir, file)}'`).join(',');
         execFileSync(
             'powershell.exe',
             [
                 '-NoProfile',
                 '-Command',
-                `Compress-Archive -Path '${join(sourceDir, '*')}' -DestinationPath '${zipPath}' -Force`
+                `Compress-Archive -Path ${paths} -DestinationPath '${zipPath}' -Force`
             ],
             { stdio: 'inherit' }
         );
     } else {
-        execFileSync('zip', ['-r', zipPath, '.'], { cwd: sourceDir, stdio: 'inherit' });
+        execFileSync('zip', ['-r', zipPath, ...PACKAGE_FILES], { cwd: sourceDir, stdio: 'inherit' });
     }
 }
 

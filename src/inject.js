@@ -2,8 +2,12 @@
     'use strict';
 
     const API = 'https://web.kick.com/api/v1';
+    const API_V2 = 'https://web.kick.com/api/v2';
     const EP_CHALLENGES  = API + '/gamification/challenges';
+    const EP_CH_REWARDS  = (id) => `${API}/gamification/challenges/${encodeURIComponent(id)}/rewards`;
     const EP_CH_CLAIM    = (id) => `${API}/gamification/challenges/${encodeURIComponent(id)}/claim`;
+    const EP_STREAK      = API + '/gamification/streak?window_size=7';
+    const EP_REWARDS_INV = API_V2 + '/rewards?include_daily_rewards=true';
     const EP_DROPS       = API + '/drops/progress';
     const EP_DROPS_CLAIM = API + '/drops/claim';
 
@@ -24,7 +28,7 @@
         return m > 0 ? `${h}h ${m}m` : `${h}h`;
     }
 
-    function updateBadge(status, val = '', challenges = [], customTooltip = null, nextResetAt = null) {
+    function updateBadge(status, val = '', challenges = [], customTooltip = null, nextResetAt = null, streak = null) {
         let text = '';
         let color = '#555555';
         let tooltip = customTooltip || EXT_NAME;
@@ -41,6 +45,10 @@
             text = 'R';
             color = '#53F700';
             tooltip = customTooltip || `${EXT_NAME}: Ready to claim!`;
+        } else if (status === 'logged_out') {
+            text = '?';
+            color = '#666666';
+            tooltip = customTooltip || `${EXT_NAME}: Log in to Kick.com`;
         } else if (status === 'error') {
             text = 'ERR';
             color = '#FF0000';
@@ -60,7 +68,16 @@
             color: color,
             tooltip: tooltip,
             challenges: challenges,
-            nextResetAt: nextResetAt
+            nextResetAt: nextResetAt,
+            streak: typeof streak === 'number' ? streak : null
+        }, '*');
+    }
+
+    function publishDrops(drops) {
+        window.postMessage({
+            source: 'KICK_AUTO_CLAIM',
+            type: 'UPDATE_DROPS',
+            drops: Array.isArray(drops) ? drops : []
         }, '*');
     }
 
@@ -167,13 +184,67 @@
         }
     }
 
+    const EMPTY_UUID = '00000000-0000-0000-0000-000000000000';
     const emoteNameById = new Map();
+    const collectibleEmoteByKey = new Map();
     let emotesFetchedAt = 0;
-    const RESERVED_PATHS = new Set(['categories', 'browse', 'events', 'drops', 'following', 'search', 'settings', 'dashboard', 'transactions', 'subscriptions']);
+    const rewardMetaById = new Map();
+    const challengeRewardsFetchedAt = new Map();
+    let inventoryFetchedAt = 0;
+    let cachedStreak = null;
+    let streakFetchedAt = 0;
+    const RESERVED_PATHS = new Set(['categories', 'browse', 'events', 'drops', 'following', 'search', 'settings', 'dashboard', 'transactions', 'subscriptions', 'rewards-hub']);
+
+    async function ensureStreak(force = false) {
+        try {
+            const now = Date.now();
+            if (!force && streakFetchedAt > 0 && now - streakFetchedAt < 10 * 60_000) {
+                return cachedStreak;
+            }
+            streakFetchedAt = now;
+            const r = await apiGet(EP_STREAK);
+            if (!r.ok) return cachedStreak;
+            const j = await r.json();
+            const val = j && j.data && typeof j.data.current_streak === 'number'
+                ? j.data.current_streak
+                : null;
+            if (val !== null) cachedStreak = val;
+        } catch (e) {}
+        return cachedStreak;
+    }
+
+    function normalizeEmoteKey(str) {
+        return String(str || '')
+            .replace(/^collectibles/i, '')
+            .replace(/[^a-z0-9]/gi, '')
+            .toLowerCase();
+    }
+
+    function getWinnerObject(ch) {
+        return ch && (ch.winner || ch.reward || (ch.data && (ch.data.winner || ch.data.reward))) || null;
+    }
+
+    function extractWinnerId(ch) {
+        try {
+            const w = getWinnerObject(ch);
+            if (!w || !w.id) return null;
+            const id = String(w.id).trim();
+            return id && id !== EMPTY_UUID ? id : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function hasWatchTimeXp(ch) {
+        if (!ch) return false;
+        if (ch.consolation && typeof ch.consolation === 'object') return true;
+        const w = getWinnerObject(ch);
+        return !!(w && w.watch_time && typeof w.watch_time === 'object');
+    }
 
     function extractEmoteId(ch) {
         try {
-            const w = ch && (ch.winner || ch.reward || (ch.data && (ch.data.winner || ch.data.reward)));
+            const w = getWinnerObject(ch);
             if (!w) return null;
             const url = w.thumbnail_url || w.image_url || '';
             const m = typeof url === 'string' ? url.match(/\/emotes\/(\d+)/) : null;
@@ -183,11 +254,81 @@
         }
     }
 
+    async function ensureRewardMetadata(list) {
+        try {
+            const now = Date.now();
+            const needMeta = list.filter((ch) => {
+                if (!ch || ch.status !== 'claimed' || hasWatchTimeXp(ch)) return false;
+                if (extractEmoteId(ch)) return false;
+                const wid = extractWinnerId(ch);
+                return !!(wid && !rewardMetaById.has(wid));
+            });
+            if (needMeta.length === 0) return;
+
+            for (const ch of needMeta) {
+                if (!ch.id) continue;
+                const last = challengeRewardsFetchedAt.get(ch.id) || 0;
+                if (now - last < 5 * 60_000) continue;
+                challengeRewardsFetchedAt.set(ch.id, now);
+                try {
+                    const r = await apiGet(EP_CH_REWARDS(ch.id));
+                    if (!r.ok) continue;
+                    const j = await r.json();
+                    const items = Array.isArray(j) ? j : (j && Array.isArray(j.data) ? j.data : []);
+                    for (const item of items) {
+                        if (!item || !item.id) continue;
+                        const label = item.display_label || item.name || item.title;
+                        if (typeof label === 'string' && label.trim()) {
+                            rewardMetaById.set(String(item.id), {
+                                label: label.trim(),
+                                type: typeof item.type === 'string' ? item.type : null
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            const stillMissing = needMeta.some((ch) => {
+                const wid = extractWinnerId(ch);
+                return wid && !rewardMetaById.has(wid);
+            });
+            if (stillMissing && now - inventoryFetchedAt >= 60_000) {
+                inventoryFetchedAt = now;
+                try {
+                    const r = await apiGet(EP_REWARDS_INV);
+                    if (!r.ok) return;
+                    const j = await r.json();
+                    const items = (j && j.data && Array.isArray(j.data.rewards))
+                        ? j.data.rewards
+                        : (Array.isArray(j && j.data) ? j.data : []);
+                    for (const item of items) {
+                        if (!item) continue;
+                        const key = item.reward_id || item.id;
+                        const label = item.display_label || item.name || item.title;
+                        if (key && typeof label === 'string' && label.trim()) {
+                            rewardMetaById.set(String(key), {
+                                label: label.trim(),
+                                type: typeof item.type === 'string' ? item.type : null
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+        } catch (e) {}
+    }
+
     async function ensureEmoteNames(list) {
         try {
             const missing = list.some((ch) => {
                 const id = extractEmoteId(ch);
-                return id && !emoteNameById.has(id);
+                if (id && !emoteNameById.has(id)) return true;
+                const wid = extractWinnerId(ch);
+                const meta = wid ? rewardMetaById.get(wid) : null;
+                if (meta && meta.type === 'emote' && meta.label) {
+                    const k = normalizeEmoteKey(meta.label);
+                    if (k && !collectibleEmoteByKey.has(k)) return true;
+                }
+                return false;
             });
             if (!missing) return;
             if (Date.now() - emotesFetchedAt < 60_000) return;
@@ -201,9 +342,15 @@
             if (!Array.isArray(groups)) return;
             for (const g of groups) {
                 if (!g || !Array.isArray(g.emotes)) continue;
+                const isCollectibles = /^collectibles$/i.test(String(g.id || g.name || ''));
                 for (const em of g.emotes) {
                     if (em && em.id && em.name) {
-                        emoteNameById.set(String(em.id), String(em.name));
+                        const emName = String(em.name);
+                        emoteNameById.set(String(em.id), emName);
+                        if (isCollectibles || /^collectibles/i.test(emName)) {
+                            const k = normalizeEmoteKey(emName);
+                            if (k) collectibleEmoteByKey.set(k, emName);
+                        }
                     }
                 }
             }
@@ -216,9 +363,20 @@
             if (emoteId && emoteNameById.has(emoteId)) {
                 return emoteNameById.get(emoteId);
             }
-            const w = ch && (ch.winner || ch.reward || (ch.data && (ch.data.winner || ch.data.reward)));
+            const wid = extractWinnerId(ch);
+            const meta = wid ? rewardMetaById.get(wid) : null;
+            if (meta && meta.label) {
+                if (meta.type === 'emote') {
+                    const k = normalizeEmoteKey(meta.label);
+                    if (k && collectibleEmoteByKey.has(k)) {
+                        return collectibleEmoteByKey.get(k);
+                    }
+                }
+                return meta.label;
+            }
+            const w = getWinnerObject(ch);
             if (!w) return null;
-            const direct = w.name || w.title || w.emote_name;
+            const direct = w.display_label || w.name || w.title || w.emote_name;
             if (typeof direct === 'string' && direct.trim()) return direct.trim();
             if (typeof w.card_url === 'string') {
                 const m = w.card_url.match(/\/cards\/([^/_]+)_/i);
@@ -227,6 +385,17 @@
                 }
             }
             return null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function extractRewardLabel(ch) {
+        try {
+            const wid = extractWinnerId(ch);
+            const meta = wid ? rewardMetaById.get(wid) : null;
+            if (meta && meta.label) return meta.label;
+            return extractRewardName(ch);
         } catch (e) {
             return null;
         }
@@ -271,6 +440,7 @@
                     endsAt: endsAt,
                     image: extractRewardImage(ch),
                     rewardName: extractRewardName(ch),
+                    rewardLabel: extractRewardLabel(ch),
                     consolation: consolation
                 };
             });
@@ -309,18 +479,18 @@
 
         const claimable = normalized.filter((c) => c.status === 'claimable');
         if (claimable.length > 0) {
-            updateBadge('ready', '', normalized, tooltip, nextResetAt);
+            updateBadge('ready', '', normalized, tooltip, nextResetAt, cachedStreak);
             return;
         }
 
         const inProgress = normalized.filter((c) => c.status !== 'claimed' && c.remaining > 0);
         if (inProgress.length > 0) {
             const maxRemaining = Math.max(...inProgress.map((c) => c.remaining));
-            updateBadge('progress', maxRemaining, normalized, tooltip, nextResetAt);
+            updateBadge('progress', maxRemaining, normalized, tooltip, nextResetAt, cachedStreak);
             return;
         }
 
-        updateBadge('claimed', '', normalized, tooltip, nextResetAt);
+        updateBadge('claimed', '', normalized, tooltip, nextResetAt, cachedStreak);
     }
 
     async function fetchChallengesList() {
@@ -341,7 +511,7 @@
                 updateBadge('loading');
                 return challengesSchedule(1000);
             }
-            updateBadge('error');
+            updateBadge('logged_out');
             return challengesSchedule(C_POLL_ACTIVE_MS);
         }
 
@@ -362,7 +532,9 @@
             }
 
             startupRetries = 0;
+            await ensureRewardMetadata(list);
             await ensureEmoteNames(list);
+            await ensureStreak(false);
             let normalized = normalizeChallenges(list);
             publishChallengesUI(normalized);
 
@@ -395,7 +567,9 @@
                     writeState(C_STATE, { backoffUntil: 0, lastClaimAt: Date.now() });
                     try {
                         list = await fetchChallengesList();
+                        await ensureRewardMetadata(list);
                         await ensureEmoteNames(list);
+                        await ensureStreak(true);
                         normalized = normalizeChallenges(list);
                         publishChallengesUI(normalized);
                     } catch (e) {}
@@ -434,6 +608,50 @@
         rw && !rw.claimed &&
         ((typeof rw.required_units === 'number' && (c.progress_units || 0) >= rw.required_units) || rw.progress >= 1);
 
+    function normalizeDrops(activeCampaigns) {
+        const result = [];
+        for (const c of activeCampaigns) {
+            if (!c || !c.id) continue;
+            const progressUnits = typeof c.progress_units === 'number' ? c.progress_units : 0;
+            const rawRewards = Array.isArray(c.rewards) ? c.rewards : [];
+            const rewards = rawRewards
+                .filter((rw) => rw && rw.id)
+                .map((rw) => {
+                    const requiredUnits = typeof rw.required_units === 'number' ? rw.required_units : null;
+                    let pct = 0;
+                    if (rw.claimed) {
+                        pct = 100;
+                    } else if (typeof rw.progress === 'number') {
+                        pct = Math.max(0, Math.min(100, Math.round((rw.progress <= 1 ? rw.progress * 100 : rw.progress))));
+                    } else if (requiredUnits && requiredUnits > 0) {
+                        pct = Math.max(0, Math.min(100, Math.round((progressUnits / requiredUnits) * 100)));
+                    }
+                    const remaining = (!rw.claimed && requiredUnits && requiredUnits > 0)
+                        ? Math.max(0, requiredUnits - progressUnits)
+                        : null;
+                    return {
+                        id: rw.id,
+                        name: rw.name || 'Drop',
+                        claimed: !!rw.claimed,
+                        pct: pct,
+                        remaining: remaining,
+                        image: rw.image_url || rw.thumbnail_url || null
+                    };
+                });
+
+            const hasActivity = progressUnits > 0 || rewards.some((r) => r.claimed || r.pct > 0);
+            if (!hasActivity || rewards.length === 0) continue;
+
+            result.push({
+                id: c.id,
+                name: c.name || 'Stream Drop',
+                progressUnits: progressUnits,
+                rewards: rewards
+            });
+        }
+        return result;
+    }
+
     async function dropsCycle() {
         if (dropsRunning) return;
         if (inBackoff(DR_STATE)) return dropsSchedule(DR_POLL_IDLE_MS);
@@ -446,7 +664,7 @@
             if (!r.ok) throw new Error('drops HTTP ' + r.status);
             const j = await r.json();
             const campaigns = (j && j.data) || [];
-            const active = campaigns.filter(isActiveCampaign);
+            let active = campaigns.filter(isActiveCampaign);
 
             let anyClaimed = false;
 
@@ -459,13 +677,25 @@
                         const cr = await apiPost(EP_DROPS_CLAIM, { reward_id: rw.id, campaign_id: c.id });
                         if (cr.ok) {
                             anyClaimed = true;
+                            rw.claimed = true;
                             log(`[drops] Claimed: "${rw.name}"`);
                         }
                     } catch (e) {}
                 }
             }
 
-            if (anyClaimed) writeState(DR_STATE, { backoffUntil: 0 });
+            if (anyClaimed) {
+                writeState(DR_STATE, { backoffUntil: 0 });
+                try {
+                    const r2 = await apiGet(EP_DROPS);
+                    if (r2.ok) {
+                        const j2 = await r2.json();
+                        active = ((j2 && j2.data) || []).filter(isActiveCampaign);
+                    }
+                } catch (e) {}
+            }
+
+            publishDrops(normalizeDrops(active));
             return dropsSchedule(active.length ? DR_POLL_ACTIVE_MS : DR_POLL_IDLE_MS);
         } catch (e) {
             setBackoff(DR_STATE, DR_ERROR_BACKOFF_MS);
@@ -477,7 +707,6 @@
     }
 
     function start() {
-        updateBadge('loading');
         challengesSchedule(1000);
         dropsSchedule(6000 + Math.floor(Math.random() * 4000));
     }

@@ -98,36 +98,66 @@ function checkResetState() {
     });
 }
 
-chrome.runtime.onMessage.addListener((message) => {
-    if (message.type === 'UPDATE_BADGE') {
-        const challenges = Array.isArray(message.challenges) ? message.challenges : [];
-        const nextResetAt = typeof message.nextResetAt === 'number' ? message.nextResetAt : null;
+function applyBadgeUpdate(message) {
+    const challenges = Array.isArray(message.challenges) ? message.challenges : [];
+    const nextResetAt = typeof message.nextResetAt === 'number' ? message.nextResetAt : null;
+    const streak = typeof message.streak === 'number' ? message.streak : null;
 
-        chrome.action.setBadgeText({ text: message.text || '' });
-        chrome.action.setBadgeBackgroundColor({ color: message.color || '#555555' });
+    chrome.action.setBadgeText({ text: message.text || '' });
+    chrome.action.setBadgeBackgroundColor({ color: message.color || '#555555' });
 
-        if (message.tooltip) {
-            chrome.action.setTitle({ title: message.tooltip });
+    if (message.tooltip) {
+        chrome.action.setTitle({ title: message.tooltip });
+    }
+
+    updateIconDots(challenges);
+
+    chrome.storage.local.set({
+        kickLootState: {
+            status: message.status,
+            val: message.val,
+            tooltip: message.tooltip,
+            challenges: challenges,
+            nextResetAt: nextResetAt,
+            streak: streak,
+            updatedAt: Date.now()
         }
+    });
 
-        updateIconDots(challenges);
+    if (nextResetAt && nextResetAt > Date.now()) {
+        chrome.alarms.create(RESET_ALARM_NAME, { when: nextResetAt });
+    } else {
+        chrome.alarms.clear(RESET_ALARM_NAME);
+    }
+}
 
+chrome.runtime.onMessage.addListener((message) => {
+    if (!message || !message.type) return;
+
+    if (message.type === 'UPDATE_BADGE') {
+        if (message.status === 'loading') {
+            chrome.storage.local.get(['kickLootState'], (result) => {
+                const prev = result && result.kickLootState;
+                const hasFreshData = prev && (
+                    prev.status === 'reset' ||
+                    (Array.isArray(prev.challenges) && prev.challenges.length > 0 && (!prev.nextResetAt || Date.now() < prev.nextResetAt))
+                );
+                if (hasFreshData) return;
+                applyBadgeUpdate(message);
+            });
+            return;
+        }
+        applyBadgeUpdate(message);
+    } else if (message.type === 'UPDATE_DROPS') {
+        const campaigns = Array.isArray(message.drops) ? message.drops : [];
         chrome.storage.local.set({
-            kickLootState: {
-                status: message.status,
-                val: message.val,
-                tooltip: message.tooltip,
-                challenges: challenges,
-                nextResetAt: nextResetAt,
+            kickLootDrops: {
+                campaigns: campaigns,
                 updatedAt: Date.now()
             }
         });
-
-        if (nextResetAt && nextResetAt > Date.now()) {
-            chrome.alarms.create(RESET_ALARM_NAME, { when: nextResetAt });
-        } else {
-            chrome.alarms.clear(RESET_ALARM_NAME);
-        }
+    } else if (message.type === 'CHECK_RESET') {
+        checkResetState();
     }
 });
 

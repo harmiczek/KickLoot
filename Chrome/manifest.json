@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KickLoot",
-  "version": "2.16.0",
+  "version": "2.17.0",
   "description": "Automatically claims daily, weekly, event rewards and drops on Kick.com, and visually remembers your loot.",
   "author": "Premiumsmart",
   "permissions": ["storage", "alarms"],

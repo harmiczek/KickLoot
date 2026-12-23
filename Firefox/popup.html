@@ -3,9 +3,12 @@
 <head>
   <meta charset="utf-8">
   <style>
-    body { width: 260px; background: #1C1D21; color: white; font-family: 'Inter', sans-serif; margin: 0; padding: 16px; text-align: center; }
+    body { width: 270px; background: #1C1D21; color: white; font-family: 'Inter', sans-serif; margin: 0; padding: 14px 16px; text-align: center; }
     .accent { color: #53F700; }
-    h2 { margin: 0 0 12px 0; font-size: 20px; border-bottom: 1px solid #333; padding-bottom: 8px; }
+    .header { display: flex; justify-content: center; align-items: center; gap: 8px; border-bottom: 1px solid #333; padding-bottom: 8px; margin-bottom: 12px; }
+    h2 { margin: 0; font-size: 20px; }
+    .streak-badge { display: inline-flex; align-items: center; padding: 2px 7px; font-size: 11px; font-weight: bold; color: #FF9900; background: #26282E; border: 1px solid #353840; border-radius: 999px; }
+    .streak-badge[hidden] { display: none; }
     .status-text { font-size: 13px; line-height: 1.4; color: #E0E0E0; }
     .card { background: #26282E; border: 1px solid #353840; border-radius: 8px; padding: 10px; margin-bottom: 10px; text-align: center; }
     .card:last-child { margin-bottom: 0; }
@@ -18,6 +21,7 @@
     .img-container { display: flex; justify-content: center; align-items: center; margin-top: 8px; }
     img { max-width: 84px; height: auto; border-radius: 4px; filter: drop-shadow(0 0 6px rgba(83,247,0,0.3)); }
     .img-duplicate { opacity: 0.6; }
+    .reward-name { font-size: 12px; font-weight: bold; color: #E0E0E0; margin-top: 6px; word-break: break-word; }
     .consolation-box { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 8px; background: #1C1D21; border: 1px solid #353840; border-radius: 6px; }
     .consolation-text { font-size: 12px; font-weight: bold; color: #53F700; }
     .consolation-sub { font-size: 11px; color: #A0A4AE; margin-top: 2px; }
@@ -25,11 +29,26 @@
     .copy-btn { margin-top: 8px; padding: 5px 10px; font-size: 11px; font-weight: bold; color: #1C1D21; background: #53F700; border: none; border-radius: 5px; cursor: pointer; transition: opacity 0.15s; }
     .copy-btn:hover { opacity: 0.88; }
     .copy-btn.copied { background: #353840; color: #53F700; }
+    .action-link { display: inline-block; margin-top: 10px; padding: 6px 12px; font-size: 12px; font-weight: bold; color: #1C1D21; background: #53F700; border-radius: 5px; text-decoration: none; transition: opacity 0.15s; }
+    .action-link:hover { opacity: 0.88; }
+    .section-title { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; color: #A0A4AE; margin: 12px 0 6px 0; text-align: left; }
+    .drop-item { text-align: left; margin-top: 6px; padding-top: 6px; border-top: 1px solid #353840; }
+    .drop-item:first-of-type { margin-top: 4px; padding-top: 4px; border-top: none; }
+    .drop-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; margin-bottom: 4px; }
+    .drop-name { color: #E0E0E0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .drop-status { font-weight: bold; color: #FF9900; flex-shrink: 0; }
+    .drop-status.done { color: #53F700; }
+    .footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #333; font-size: 11px; color: #A0A4AE; }
+    .footer-link { color: #53F700; text-decoration: none; font-weight: bold; }
+    .footer-link:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
-  <h2>Kick<span class="accent">Loot</span></h2>
-  <div id="content" class="status-text">Loading data from Kick.com...</div>
+  <div class="header">
+    <h2>Kick<span class="accent">Loot</span></h2>
+    <span id="streak-badge" class="streak-badge" hidden></span>
+  </div>
+  <div id="content" class="status-text">Loading...</div>
   <script src="popup.js"></script>
 </body>
 </html>
