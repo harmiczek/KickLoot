@@ -8,8 +8,9 @@
     const EP_CH_CLAIM    = (id) => `${API}/gamification/challenges/${encodeURIComponent(id)}/claim`;
     const EP_STREAK      = API + '/gamification/streak?window_size=7';
     const EP_REWARDS_INV = API_V2 + '/rewards?include_daily_rewards=true';
-    const EP_DROPS       = API + '/drops/progress';
-    const EP_DROPS_CLAIM = API + '/drops/claim';
+    const EP_DROPS           = API + '/drops/progress';
+    const EP_DROPS_CAMPAIGNS = API + '/drops/campaigns';
+    const EP_DROPS_CLAIM     = API + '/drops/claim';
 
     const LOG = '[KickLoot]';
     const log = (...a) => console.log(LOG, ...a);
@@ -608,6 +609,70 @@
         rw && !rw.claimed &&
         ((typeof rw.required_units === 'number' && (c.progress_units || 0) >= rw.required_units) || rw.progress >= 1);
 
+    const dropCampaignMetaById = new Map();
+    let dropCampaignsFetchedAt = 0;
+
+    function extractDropCategory(c) {
+        if (!c) return null;
+        if (c.category && typeof c.category.name === 'string' && c.category.name.trim()) {
+            return c.category.name.trim();
+        }
+        if (typeof c.category_name === 'string' && c.category_name.trim()) {
+            return c.category_name.trim();
+        }
+        if (c.game && typeof c.game.name === 'string' && c.game.name.trim()) {
+            return c.game.name.trim();
+        }
+        return null;
+    }
+
+    function extractDropUrl(c) {
+        if (!c) return null;
+        if (typeof c.url === 'string' && /^https:\/\/kick\.com\//i.test(c.url)) {
+            return c.url;
+        }
+        if (c.category && typeof c.category.slug === 'string' && c.category.slug.trim()) {
+            return `https://kick.com/category/${encodeURIComponent(c.category.slug.trim())}/drops`;
+        }
+        return null;
+    }
+
+    function campaignHasActivity(c) {
+        if (!c || !c.id) return false;
+        const progressUnits = typeof c.progress_units === 'number' ? c.progress_units : 0;
+        const rawRewards = Array.isArray(c.rewards) ? c.rewards : [];
+        if (rawRewards.length === 0) return false;
+        if (progressUnits > 0) return true;
+        return rawRewards.some((rw) => rw && (rw.claimed || (typeof rw.progress === 'number' && rw.progress > 0)));
+    }
+
+    async function ensureDropCampaignMeta(activeCampaigns) {
+        try {
+            const needMeta = activeCampaigns.some((c) => {
+                if (!campaignHasActivity(c)) return false;
+                if (extractDropCategory(c)) return false;
+                return !dropCampaignMetaById.has(String(c.id));
+            });
+            if (!needMeta) return;
+            const now = Date.now();
+            if (now - dropCampaignsFetchedAt < 10 * 60_000) return;
+            dropCampaignsFetchedAt = now;
+
+            const r = await apiGet(EP_DROPS_CAMPAIGNS);
+            if (!r.ok) return;
+            const j = await r.json();
+            const items = Array.isArray(j) ? j : (j && Array.isArray(j.data) ? j.data : []);
+            for (const item of items) {
+                if (!item || !item.id) continue;
+                const categoryName = extractDropCategory(item);
+                const url = extractDropUrl(item);
+                if (categoryName || url) {
+                    dropCampaignMetaById.set(String(item.id), { categoryName, url });
+                }
+            }
+        } catch (e) {}
+    }
+
     function normalizeDrops(activeCampaigns) {
         const result = [];
         for (const c of activeCampaigns) {
@@ -642,9 +707,12 @@
             const hasActivity = progressUnits > 0 || rewards.some((r) => r.claimed || r.pct > 0);
             if (!hasActivity || rewards.length === 0) continue;
 
+            const meta = dropCampaignMetaById.get(String(c.id)) || null;
             result.push({
                 id: c.id,
                 name: c.name || 'Stream Drop',
+                category: extractDropCategory(c) || (meta && meta.categoryName) || null,
+                url: extractDropUrl(c) || (meta && meta.url) || null,
                 progressUnits: progressUnits,
                 rewards: rewards
             });
@@ -695,6 +763,7 @@
                 } catch (e) {}
             }
 
+            await ensureDropCampaignMeta(active);
             publishDrops(normalizeDrops(active));
             return dropsSchedule(active.length ? DR_POLL_ACTIVE_MS : DR_POLL_IDLE_MS);
         } catch (e) {

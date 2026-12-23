@@ -353,10 +353,29 @@ function renderDropsSection(container, dropsState, t) {
         const card = document.createElement('div');
         card.className = 'card';
 
+        const header = document.createElement('div');
+        header.className = 'card-header';
+
         const title = document.createElement('div');
         title.className = 'card-title';
         title.textContent = c.name || 'Stream Drop';
-        card.appendChild(title);
+        header.appendChild(title);
+
+        if (c.category) {
+            const safeUrl = typeof c.url === 'string' && /^https:\/\/kick\.com\//i.test(c.url) ? c.url : null;
+            const catEl = document.createElement(safeUrl ? 'a' : 'span');
+            catEl.className = 'drop-category';
+            catEl.textContent = c.category;
+            catEl.title = c.category;
+            if (safeUrl) {
+                catEl.href = safeUrl;
+                catEl.target = '_blank';
+                catEl.rel = 'noopener noreferrer';
+            }
+            header.appendChild(catEl);
+        }
+
+        card.appendChild(header);
 
         for (const rw of c.rewards) {
             const item = document.createElement('div');
